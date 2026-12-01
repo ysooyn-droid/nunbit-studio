@@ -30,6 +30,80 @@ let activeStroke;
 let exportedStroke;
 let draftFrame;
 let statusTimer;
+let camera;
+let cameraEnabled = false;
+let cameraRequest = 0;
+const cameraSetup = document.getElementById("camera-gaze-setup");
+const cameraSession = {
+  el: { surface: sheet },
+  running: false,
+  cameraPreparing: false,
+  resume() {
+    this.running = true;
+    refreshCameraControls();
+  },
+  pause() {
+    this.running = false;
+    camera.lose(false);
+    refreshCameraControls();
+  },
+  leave: finishStroke,
+  cameraPoint(clientX, clientY) {
+    if (busy || !current) return;
+    const [x, y] = position(clientX, clientY, sheet.getBoundingClientRect());
+    if (!activeStroke) beginStroke(x, y, null, false);
+    else if (!appendPoint(x, y)) return;
+    queueDraft();
+  },
+};
+
+function refreshCameraControls() {
+  $("camera").textContent = cameraEnabled ? "카메라 끄기" : "전면 카메라 켜기";
+  const showActions = cameraEnabled && camera && !cameraSession.cameraPreparing;
+  $("camera-pause").hidden = !showActions;
+  $("camera-pause").textContent = cameraSession.running ? "일시정지" : "채색 재개";
+  $("camera-recalibrate").hidden = !showActions;
+  $("hover").disabled = cameraEnabled;
+}
+
+async function startCamera() {
+  if (busy || !current || cameraEnabled) return;
+  if (location.protocol === "file:" || !window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    showStatus("전면 카메라를 사용하려면 Chrome에서 앱의 HTTPS 주소를 직접 열어 주세요.", true);
+    return;
+  }
+  finishStroke();
+  showStatus("");
+  cameraEnabled = true;
+  const request = ++cameraRequest;
+  refreshCameraControls();
+  $("camera").closest(".coloring-work-controls").scrollIntoView({ block: "start" });
+  try {
+    if (!camera) {
+      cameraSetup.hidden = false;
+      document.getElementById("camera-gaze-status").textContent = "카메라 기능을 불러오는 중이에요.";
+      const { StudioCamera } = await import("./camera-studio/gaze-assets/studio-camera.js");
+      if (request !== cameraRequest) return;
+      camera = new StudioCamera(cameraSession, refreshCameraControls, (message) => showStatus(message, true));
+      document.getElementById("camera-gaze-cancel").onclick = stopCamera;
+    }
+    camera.prepare();
+  } catch {
+    if (request !== cameraRequest) return;
+    stopCamera();
+    showStatus("카메라 실행 파일을 불러오지 못했어요. 새로고침한 뒤 다시 시도해 주세요.", true);
+  }
+}
+
+function stopCamera() {
+  if (!cameraEnabled) return;
+  cameraRequest++;
+  cameraEnabled = false;
+  cameraSession.running = false;
+  camera?.suspend();
+  cameraSetup.hidden = true;
+  refreshCameraControls();
+}
 
 function openLibrary() {
   return new Promise((resolve, reject) => {
@@ -60,6 +134,7 @@ function refreshControls() {
   $("delete").hidden = !current;
   $("upload").hidden = drawings.length === 0;
   $("export").disabled = busy;
+  $("camera").disabled = busy;
   $("undo").disabled = busy || !strokes.length;
   $("clear").disabled = busy || !strokes.length;
   for (const button of $("library").querySelectorAll("button")) {
@@ -136,6 +211,7 @@ async function selectDrawing(drawing) {
     }
   }
 
+  stopCamera();
   if (sourceUrl) URL.revokeObjectURL(sourceUrl);
   sourceUrl = url;
   current = drawing;
@@ -266,38 +342,51 @@ function queueDraft() {
   });
 }
 
-function position(event, rect) {
+function position(clientX, clientY, rect) {
   return [
-    (event.clientX - rect.left) * current.width / rect.width,
-    (event.clientY - rect.top) * current.height / rect.height,
+    (clientX - rect.left) * current.width / rect.width,
+    (clientY - rect.top) * current.height / rect.height,
   ];
 }
 
-function startStroke(event, hover) {
-  const [x, y] = position(event, sheet.getBoundingClientRect());
+function beginStroke(x, y, pointerId, hover) {
   const path = new Path2D();
   path.moveTo(x, y);
   activeStroke = {
-    pointerId: event.pointerId,
+    pointerId,
     hover,
     x,
     y,
+    lastX: x,
+    lastY: y,
     path,
     hasLine: false,
     size: Number($("size").value) * Math.min(current.width, current.height) / 100,
     opacity: Number($("opacity").value) / 100,
     color,
   };
+}
+
+function startStroke(event, hover) {
+  const point = position(event.clientX, event.clientY, sheet.getBoundingClientRect());
+  beginStroke(...point, event.pointerId, hover);
   queueDraft();
+}
+
+function appendPoint(x, y) {
+  if (x === activeStroke.lastX && y === activeStroke.lastY) return false;
+  activeStroke.path.lineTo(x, y);
+  activeStroke.hasLine = true;
+  activeStroke.lastX = x;
+  activeStroke.lastY = y;
+  return true;
 }
 
 function moveStroke(event) {
   const rect = sheet.getBoundingClientRect();
   const points = event.getCoalescedEvents?.();
   for (const point of points?.length ? points : [event]) {
-    const [x, y] = position(point, rect);
-    activeStroke.path.lineTo(x, y);
-    activeStroke.hasLine = true;
+    appendPoint(...position(point.clientX, point.clientY, rect));
   }
   queueDraft();
 }
@@ -360,13 +449,26 @@ for (const field of ["size", "opacity"]) {
 }
 
 $("hover").addEventListener("change", finishStroke);
+$("camera").addEventListener("click", () => {
+  if (cameraEnabled) stopCamera();
+  else startCamera();
+});
+$("camera-pause").addEventListener("click", () => {
+  if (cameraSession.running) cameraSession.pause();
+  else if (camera.canResume()) cameraSession.resume();
+});
+$("camera-recalibrate").addEventListener("click", () => {
+  cameraSession.pause();
+  camera.prepare();
+});
+document.getElementById("camera-gaze-cancel").onclick = stopCamera;
 sheet.addEventListener("pointerdown", (event) => {
-  if (!current || busy || activeStroke || !event.isPrimary || event.button !== 0) return;
+  if (!current || busy || cameraEnabled || activeStroke || !event.isPrimary || event.button !== 0) return;
   startStroke(event, false);
   sheet.setPointerCapture(event.pointerId);
 });
 sheet.addEventListener("pointermove", (event) => {
-  if (!current || busy || !event.isPrimary) return;
+  if (!current || busy || cameraEnabled || !event.isPrimary) return;
   if (activeStroke?.pointerId === event.pointerId) {
     moveStroke(event);
   } else if (!activeStroke && $("hover").checked && event.pointerType === "mouse" && event.buttons === 0) {
@@ -380,7 +482,14 @@ for (const eventName of ["pointerup", "pointercancel", "lostpointercapture", "po
     }
   });
 }
-window.addEventListener("blur", finishStroke);
+window.addEventListener("blur", () => {
+  if (cameraSession.running) cameraSession.pause();
+  else finishStroke();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopCamera();
+});
+window.addEventListener("pagehide", stopCamera);
 window.addEventListener("beforeunload", (event) => {
   if (hasUnsavedColor()) {
     event.preventDefault();
@@ -411,18 +520,23 @@ $("delete").addEventListener("click", () => {
   });
 });
 $("undo").addEventListener("click", () => {
+  if (cameraSession.running) cameraSession.pause();
   finishStroke();
   strokes.pop();
   redrawPainting();
 });
 $("clear").addEventListener("click", () => {
+  if (cameraSession.running) cameraSession.pause();
   if (!window.confirm("이 도안에 칠한 색을 모두 지울까요?")) return;
   finishStroke();
   strokes = [];
   exportedStroke = undefined;
   redrawPainting();
 });
-$("export").addEventListener("click", () => withBusy("PNG를 저장할 수 없어요.", exportDrawing));
+$("export").addEventListener("click", () => {
+  if (cameraSession.running) cameraSession.pause();
+  withBusy("PNG를 저장할 수 없어요.", exportDrawing);
+});
 
 withBusy("도안 보관함을 열 수 없어요. 이 사이트의 브라우저 저장 권한을 확인해 주세요.", async () => {
   const connection = await openLibrary();

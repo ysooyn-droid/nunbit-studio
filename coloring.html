@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>파스텔 채색 · 눈빛공방</title>
   <link rel="icon" href="./assets/icon.png">
   <link rel="stylesheet" href="./styles.css">
@@ -45,11 +45,30 @@
               <button class="button primary" id="coloring-export" type="button">PNG 저장</button>
             </div>
           </header>
+          <div class="coloring-work-controls">
+            <div class="coloring-camera-bar" aria-label="태블릿 전면 카메라">
+              <button class="button" id="coloring-camera" type="button">전면 카메라 켜기</button>
+              <button class="button" id="coloring-camera-pause" type="button" hidden>일시정지</button>
+              <button class="button" id="coloring-camera-recalibrate" type="button" hidden>다시 보정</button>
+            </div>
+            <div class="coloring-palette" id="coloring-palette" role="group" aria-label="브러시 색"></div>
+            <section class="coloring-camera-setup" id="camera-gaze-setup" aria-label="카메라 시선 준비" hidden>
+              <video id="camera-gaze-preview" autoplay muted playsinline hidden></video>
+              <p id="camera-gaze-status" role="status"></p>
+              <div class="actions">
+                <button class="button primary" id="camera-gaze-action" type="button" hidden>5점 보정 시작</button>
+                <button class="button" id="camera-gaze-cancel" type="button">준비 취소</button>
+              </div>
+            </section>
+          </div>
           <div class="coloring-desk">
-            <div class="coloring-sheet" id="coloring-sheet" aria-label="선그림 채색 영역" role="img">
+            <div class="coloring-sheet" id="coloring-sheet" aria-label="선그림 채색 영역" role="group">
               <canvas id="coloring-paint" aria-hidden="true"></canvas>
               <canvas id="coloring-draft" aria-hidden="true"></canvas>
               <img id="coloring-outline" alt="" draggable="false">
+              <span class="coloring-gaze-dot" id="camera-gaze-dot" aria-hidden="true" hidden></span>
+              <span class="coloring-gaze-target" id="camera-gaze-target" aria-hidden="true" hidden></span>
+              <p class="coloring-gaze-lost" id="camera-gaze-lost" role="status" hidden>양쪽 눈이 보이면 채색을 이어가요.</p>
             </div>
           </div>
         </div>
@@ -57,7 +76,6 @@
       <aside class="coloring-sidebar">
         <section class="coloring-panel" id="coloring-tools" aria-labelledby="coloring-tools-title" hidden>
           <h2 id="coloring-tools-title">파스텔 브러시</h2>
-          <div class="coloring-palette" id="coloring-palette" role="group" aria-label="브러시 색"></div>
           <div class="coloring-control">
             <label for="coloring-size">브러시 크기</label>
             <output id="coloring-size-value" for="coloring-size">7%</output>

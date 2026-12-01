@@ -38,6 +38,10 @@
   box-shadow: var(--shadow);
 }
 
+.coloring-workspace:has(.coloring-camera-setup:not([hidden])) {
+  overflow: visible;
+}
+
 .coloring-empty {
   display: grid;
   min-height: 350px;
@@ -116,7 +120,8 @@
   user-select: none;
 }
 
-.coloring-sheet > * {
+.coloring-sheet > canvas,
+.coloring-sheet > img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -127,6 +132,100 @@
 /* The line image stays above the colored paper, just as in the PNG export. */
 .coloring-sheet img {
   mix-blend-mode: multiply;
+}
+
+.coloring-work-controls {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.coloring-camera-bar {
+  display: grid;
+  width: min(100%, 290px);
+  grid-template-columns: minmax(110px, 1.4fr) repeat(2, minmax(64px, 1fr));
+  gap: 5px;
+}
+
+.coloring-camera-bar .button {
+  padding-inline: 5px;
+}
+
+.coloring-camera-setup {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(380px, calc(100% - 16px));
+  padding: 12px;
+  border: 1px solid #dacbe3;
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.coloring-camera-setup.measuring {
+  top: 0;
+}
+
+.coloring-camera-setup video {
+  max-height: min(22svh, 150px);
+  margin-inline: auto;
+  transform: scaleX(-1);
+  border-radius: 8px;
+}
+
+.coloring-camera-setup p {
+  margin-block: 5px 9px;
+  font-size: 14px;
+}
+
+.coloring-camera-setup .actions {
+  justify-content: center;
+}
+
+.coloring-gaze-dot,
+.coloring-gaze-target {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  border: 2px solid white;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.coloring-gaze-dot {
+  width: 17px;
+  height: 17px;
+  background: #d91e4c;
+  box-shadow: 0 0 0 1px #65223b;
+}
+
+.coloring-gaze-target {
+  width: 32px;
+  height: 32px;
+  background: #ba86eb;
+  box-shadow: 0 0 0 3px var(--accent-dark);
+}
+
+.coloring-gaze-lost {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  top: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #251b36e8;
+  color: white;
+  font-size: 12px;
+  pointer-events: none;
 }
 
 .coloring-sidebar {
@@ -144,14 +243,15 @@
 
 .coloring-palette {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-block: 15px 19px;
+  width: min(100%, 342px);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
 }
 
 .coloring-swatch {
   min-width: 0;
-  height: 42px;
+  min-height: 41px;
+  padding: 0;
   background: var(--swatch);
   border: 2px solid #3023342c;
   border-radius: 10px;
