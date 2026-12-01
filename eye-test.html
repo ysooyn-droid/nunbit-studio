@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="전면 카메라를 이용한 기기 내 시선 입력 검증 도구">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>시선 입력 테스트</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./eye-test-assets/eye-test.css">
+  <script type="module" src="./eye-test-assets/eye-test.js"></script>
+</head>
+<body>
+  <main class="workspace">
+    <header class="masthead">
+      <div class="masthead-title">
+        <span class="logo" aria-hidden="true"><span></span></span>
+        <div><h1>시선 입력 테스트</h1><p>전면 카메라로 눈 움직임과 화면 좌표를 확인합니다.</p></div>
+      </div>
+      <div class="masthead-actions">
+        <span id="camera-state" class="pill" data-state="idle" role="status">카메라 꺼짐</span>
+        <button id="camera-toggle" class="primary">카메라 시작</button>
+      </div>
+    </header>
+
+    <div id="problem" class="problem" role="alert" hidden>
+      <strong id="problem-title"></strong>
+      <p id="problem-detail"></p>
+    </div>
+    <noscript><p class="problem">이 페이지에는 JavaScript가 필요합니다.</p></noscript>
+
+    <div class="workbench">
+      <section class="panel drawing" aria-labelledby="stage-heading">
+        <header class="panel-heading">
+          <div><h2 id="stage-heading">시선 캔버스</h2><span id="cal-state" class="caption" role="status">보정 전</span></div>
+          <div class="toolbar">
+            <label for="point-count" class="sr">보정점 개수</label>
+            <select id="point-count" aria-label="보정점 개수"><option value="5">5점 보정</option><option value="9">9점 보정</option></select>
+            <button id="calibrate" class="primary" disabled>보정 시작</button>
+          </div>
+        </header>
+        <div id="stage" class="stage" aria-label="시선 좌표와 그리기 영역">
+          <canvas id="drawing" aria-label="추정된 시선으로 그린 선"></canvas>
+          <div id="gaze-dot" class="gaze-dot" aria-hidden="true" hidden></div>
+          <div id="target" class="target" aria-hidden="true" hidden><span></span></div>
+          <div id="empty-state" class="empty-state">
+            <span class="crosshair" aria-hidden="true"><span></span></span>
+            <strong>카메라를 켜고 시선을 보정하세요.</strong>
+            <p>보정 후 빨간 점이 추정 시선 위치에 표시됩니다.</p>
+          </div>
+          <div id="stage-status" class="stage-status" role="status" hidden>
+            <strong id="stage-message"></strong>
+            <span id="stage-sub"></span>
+            <progress id="capture-progress" max="1" value="0" hidden aria-label="표본 수집 진행도"></progress>
+          </div>
+        </div>
+        <div class="canvas-controls">
+          <label class="check-control"><input id="draw-enabled" type="checkbox" checked disabled> 시선으로 선 그리기</label>
+          <button id="clear" disabled>지우기</button>
+          <span id="coordinates" class="mono">좌표 —</span>
+        </div>
+        <div class="cal-tools">
+          <button id="validate" disabled>검증점 확인</button>
+          <button id="compensate" disabled>머리 움직임 보정</button>
+          <button id="cancel" disabled>진행 취소</button>
+          <span id="fit-report" class="caption">검증점은 보정에 사용하지 않은 위치입니다.</span>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="카메라 및 측정 상태">
+        <section class="panel camera-panel" aria-labelledby="preview-heading">
+          <header class="panel-heading"><div><h2 id="preview-heading">전면 카메라</h2><span id="stream-info" class="caption">미리보기</span></div><label class="check-control"><input id="overlay-enabled" type="checkbox" checked> 표시점</label></header>
+          <div class="video-box">
+            <video id="video" muted playsinline autoplay></video>
+            <canvas id="overlay" aria-hidden="true"></canvas>
+            <span id="video-placeholder">카메라를 켜면 영상이 나옵니다.</span>
+          </div>
+          <dl class="signals">
+            <div><dt>얼굴</dt><dd id="signal-face" data-state="idle">—</dd></div>
+            <div><dt>왼쪽 눈</dt><dd id="signal-left" data-state="idle">—</dd></div>
+            <div><dt>오른쪽 눈</dt><dd id="signal-right" data-state="idle">—</dd></div>
+          </dl>
+          <div class="eye-detail">
+            <span>홍채 <strong id="signal-iris">—</strong></span><span>눈동자 후보 <strong id="signal-pupil">—</strong></span>
+            <span>시선 방향 <strong id="signal-direction">—</strong></span>
+          </div>
+          <p class="caption legend"><span class="legend-iris"></span> 홍채 <span class="legend-pupil"></span> 눈동자 후보 · 위치만 표시</p>
+        </section>
+
+        <section class="panel diagnostics" aria-labelledby="movement-heading">
+          <header class="panel-heading"><div><h2 id="movement-heading">머리와 눈 움직임</h2><span class="caption">최근 약 0.5초 기준</span></div><span id="motion-label" class="pill">대기</span></header>
+          <div class="meters"><label>머리 <meter id="head-meter" min="0" max="1" value="0"></meter></label><label>눈 <meter id="eye-meter" min="0" max="1" value="0"></meter></label></div>
+          <p id="head-pose" class="caption mono">회전 —</p>
+          <div class="toolbar compare"><button id="eyes-test" disabled>눈 움직임 비교</button><button id="head-test" disabled>머리 움직임 비교</button></div>
+          <p id="motion-instructions" class="caption" role="status">눈의 변화와 머리 자세의 변화를 따로 표시합니다.</p>
+        </section>
+
+        <section class="panel performance" aria-labelledby="performance-heading">
+          <header class="panel-heading"><h2 id="performance-heading">성능</h2><span id="performance-info" class="caption mono">—</span></header>
+          <label class="settings-row">처리 속도
+            <select id="preset">
+              <option value="lite" selected>가벼움 · 384 px / 최대 8 fps</option>
+              <option value="balanced">균형 · 480 px / 최대 12 fps</option>
+              <option value="detail">정밀 · 640 px / 최대 18 fps</option>
+            </select>
+          </label>
+          <label class="settings-row">좌표 평활화 <input id="smooth" type="range" min="0" max="85" value="52" aria-label="좌표 평활화"><output id="smooth-value" for="smooth">52%</output></label>
+        </section>
+      </aside>
+    </div>
+    <footer><span>카메라 영상과 보정값은 현재 탭 안에서 처리합니다.</span><span>조명·자세·기기마다 오차가 달라질 수 있는 실험용 추정입니다.</span></footer>
+  </main>
+</body>
+</html>
