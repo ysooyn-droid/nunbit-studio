@@ -92,7 +92,8 @@ function finishDialog(ending){
   title.placeholder="제목 없는 작품";
   const obs=observationFields(s.notes);
   let save,without;
-  const commit=async withWork=>{
+  const commit=async (withWork,replaceOriginal=false)=>{
+    if(startBusy)return;
     const name=title.value.trim()||"제목 없는 작품";
     const date=new Date().toISOString();
     try{
@@ -100,25 +101,22 @@ function finishDialog(ending){
       const changes=[];
       let workId=s.lastWorkId;
       if(withWork){
-        workId=LocalData.id();
+        workId=replaceOriginal?s.originalWorkId:LocalData.id();
         const project=s.snapshot(),images=await loadImages(project.assets);
         const preview=Photo.canvas(Art.W,Art.H);Art.render(preview,project,images);
         const work={id:workId,title:name,date,owner:s.mode.id==="together"?(s.participants[0]||""):s.alias,
           preview:preview.toDataURL("image/png"),project};
         changes.push({key:"works",value:work});
       }
-      let shared=true;
       if(ending){
         const log={id:LocalData.id(),...s.log(),notes:obs.read(),workId:workId||null};
         changes.push({key:"logs",value:log});
       }
       await store.write(changes);
-      if(ending)shared=await RecordSync.shareNew(changes.at(-1).value);
       s.lastWorkId=workId;s.lastTitle=name;s.notes=obs.read();updateFilters();
       if(ending){
         leaveStudio();
-        notify(!shared?"기기에 저장했어요. 활동 기록 화면에서 다시 공유할 수 있어요.":
-          withWork?"작품과 활동 기록을 저장했어요.":"활동 기록을 저장했어요.");
+        notify(withWork?"작품과 활동 기록을 저장했어요.":"활동 기록을 저장했어요.");
       }
       else{closeModal();notify("작품을 갤러리에 저장했어요.");}
     }catch(error){feedback(errorMessage(error));}
@@ -128,6 +126,8 @@ function finishDialog(ending){
   const bar=actions(save,
     button("PNG",async ()=>{try{await exportWork(s.snapshot(),await loadImages(s.project.assets),title.value,false);}catch(e){feedback(errorMessage(e));}}),
     button("인쇄용 PNG",async ()=>{try{await exportWork(s.snapshot(),await loadImages(s.project.assets),title.value,true);}catch(e){feedback(errorMessage(e));}}));
+  if(store.token)bar.append(button("Google 계정 다시 연결",()=>store.requestAuthorization?.()));
+  if(s.originalWorkId)bar.append(button(ending?"원본 작품에 저장하고 종료":"원본 작품에 저장",()=>commit(true,true)));
   if(ending){
     without=button("기록만 저장하고 종료",()=>commit(false));
     const details=node("details");details.append(node("summary","치료사 관찰 기록 (선택)"),obs.wrap);
@@ -142,7 +142,7 @@ function renderGallery(){
     const tile=node("article",undefined,"tile"),image=node("img");image.src=w.preview;image.alt="";image.loading="lazy";
     const person=w.project.participants.join(", ")||w.owner||"별칭 없음";
     tile.append(image,node("h3",w.title),node("p",person+" · "+dateText(w.date)),
-      actions(button("이어 그리기",()=>startDialog(modeById(w.project.mode),{alias:w.owner,project:w.project,priorTitle:w.title}),"primary"),
+      actions(button("이어 그리기",()=>startDialog(modeById(w.project.mode),{alias:w.owner,project:w.project,priorTitle:w.title,workId:w.id}),"primary"),
         button("PNG",()=>download(pngBlob(w.preview),filename(w.title,"눈빛공방 작품")+".png")),
         button("인쇄용 PNG",async ()=>{
           try{await exportWork(w.project,await loadImages(w.project.assets),w.title,true);}
@@ -230,23 +230,23 @@ function populateRecord(el,l,filter){
   const notePane=node("details");notePane.append(node("summary","치료사 관찰"),notes.wrap);
   const save=button("관찰 저장",async ()=>{
     save.disabled=true;
-    try{await RecordSync.updateRecord(l,notes.read());notify("관찰을 저장했어요.");}
+    try{await store.put("logs",{...l,notes:notes.read()});notify("관찰을 저장했어요.");}
     catch(error){notify(errorMessage(error));}finally{save.disabled=false;}
   },"primary");
   notePane.append(save);view.append(notePane);
   view.append(actions(
     button("기록 JSON 저장",()=>{
-      const saved=RecordSync.list(store.data.logs).find(x=>x.id===l.id)||l;
+      const saved=store.data.logs.find(x=>x.id===l.id)||l;
       download(new Blob([JSON.stringify(saved,null,2)],{type:"application/json"}),"눈빛공방-활동-"+saved.date.slice(0,10)+".json");
     }),
     button("기록 삭제",()=>confirmAction("활동 기록 삭제","이 활동 기록을 삭제할까요?",async ()=>{
-      await RecordSync.updateRecord(l,null,true);closeModal();updateFilters();renderRecords();notify("활동 기록을 삭제했어요.");
+      await store.remove("logs",l.id);closeModal();updateFilters();renderRecords();notify("활동 기록을 삭제했어요.");
     },"삭제"))));
   el.append(view);
 }
 function renderRecords(){
   const filter=$("record-filter").value;
-  const logs=RecordSync.list(store.data.logs).filter(l=>!filter||l.participants.includes(filter)).sort((a,b)=>b.date.localeCompare(a.date));
+  const logs=store.data.logs.filter(l=>!filter||l.participants.includes(filter)).sort((a,b)=>b.date.localeCompare(a.date));
   const segments=logs.flatMap(l=>filter?l.turns.filter(t=>t.alias===filter):[l]);
   const stats=[
     [logs.length+"회","활동 세션"],[shortTime(segments.reduce((n,l)=>n+l.activeMs,0)),"커서 활성 활동"],

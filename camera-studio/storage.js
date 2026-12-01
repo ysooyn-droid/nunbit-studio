@@ -23,6 +23,7 @@ const LocalData = (() => {
     if(Object.hasOwn(Art.templates,candidate.template))result.template=candidate.template;
     if(["paint","stamp","light","flower","space"].includes(candidate.tool))result.tool=candidate.tool;
     if(typeof candidate.stamp==="string"&&candidate.stamp.length<130)result.stamp=candidate.stamp;
+    if(["pointer","camera"].includes(candidate.inputMode))result.inputMode=candidate.inputMode;
     return result;
   }
   function projectValid(p){
@@ -50,7 +51,7 @@ const LocalData = (() => {
     if(!keys.every(key=>Array.isArray(data[key])&&data[key].every(item=>isObject(item)&&validId(item.id))))throw new Error("백업 항목 형식이 올바르지 않습니다.");
     const profiles=data.profiles.map(p=>({...p,settings:safeSettings(p.settings)}));
     if(!profiles.every(p=>typeof p.alias==="string"&&p.alias.trim()===p.alias&&p.alias.length>0&&p.alias.length<=40))throw new Error("이용인별 설정 형식이 올바르지 않습니다.");
-    if(!data.stamps.every(s=>typeof s.name==="string"&&typeof s.owner==="string"&&png(s.png)&&(!s.base||png(s.base))&&(!s.revision||validId(s.revision))&&
+    if(!data.stamps.every(s=>typeof s.name==="string"&&typeof s.owner==="string"&&png(s.png)&&(!s.base||png(s.base))&&(!s.cameraOriginal||png(s.cameraOriginal))&&(!s.revision||validId(s.revision))&&
       Number.isFinite(s.scale)&&s.scale>=25&&s.scale<=250&&Number.isFinite(s.opacity)&&s.opacity>=0&&s.opacity<=100&&
       Number.isFinite(s.rotation)&&s.rotation>=-180&&s.rotation<=180&&typeof s.random==="boolean"))throw new Error("도장 형식이 올바르지 않습니다.");
     if(!data.works.every(w=>typeof w.title==="string"&&validDate(w.date)&&typeof w.owner==="string"&&png(w.preview)&&projectValid(w.project)))throw new Error("작품 형식이 올바르지 않습니다.");
@@ -123,5 +124,5 @@ const LocalData = (() => {
       return changes.length;
     }
   }
-  return {Store,id,safeSettings,validLog};
+  return {Store,id,safeSettings,validate};
 })();

@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="description" content="시선 커서로 작품을 만드는 디지털 미술공방">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://script.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>눈빛공방 · 나의 시선, 나의 작품</title>
 <link rel="icon" href="./assets/icon.png">
 <link rel="stylesheet" href="./styles.css">
 <script defer src="./art.js"></script>
 <script defer src="./studio.js"></script>
 <script defer src="./storage.js"></script>
-<script defer src="../activity-sync.js"></script>
+<script defer src="../workspace-storage.js"></script>
 <script defer src="./photo.js"></script>
 <script defer src="./app.js"></script>
 <script defer src="./panels.js"></script>
@@ -33,6 +33,17 @@
     <button class="button settings-link" id="settings-home"><span aria-hidden="true">⚙</span> 치료사 설정</button>
   </div>
 </header>
+<section class="frame panel" id="workspace-sync" aria-label="기관 저장소" hidden>
+  <p class="small" role="status">기관 Google 계정을 연결하면 공유 작품·도장·설정·기록을 사용할 수 있어요.</p>
+  <div class="actions">
+    <button class="button" type="button" data-workspace-login disabled>기관 Google 계정 연결</button>
+    <div class="actions" data-workspace-actions hidden>
+      <button class="button" type="button" data-workspace-refresh>공유 데이터 새로고침</button>
+      <button class="button" type="button" data-workspace-import>이 기기 데이터 가져오기</button>
+      <button class="button" type="button" data-workspace-logout>연결 해제</button>
+    </div>
+  </div>
+</section>
 <main id="main" class="frame" tabindex="-1">
   <section id="page-home">
     <section class="hero">
@@ -57,7 +68,7 @@
   </section>
   <section id="page-stamps" hidden>
     <div class="page-head"><div><p class="eyebrow">도장 공방</p><h1>나만의 도장 만들기</h1><p>종이에 남긴 물감 자국을 투명한 디지털 도장으로 만들어요.</p></div><div class="actions"><button class="button" id="open-camera">카메라 열기</button><label class="button primary" for="photo">사진 선택</label><input id="photo" class="file-input" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png"></div></div>
-    <p class="notice">물감 자국이나 자연물 자국을 사용하세요. 지문 융선이 보이면 사진을 자르고 평활화를 적용한 뒤 미리보기를 확인하세요. 원본 사진은 등록에 사용한 뒤 브라우저 메모리에서 해제합니다.</p>
+    <p class="notice">물감 자국이나 자연물 자국을 사용하세요. 지문 융선이 보이면 사진을 자르고 평활화를 적용한 뒤 미리보기를 확인하세요. 카메라로 찍은 사진은 기관 저장소에 연결한 상태에서 도장을 등록할 때 함께 저장돼요.</p>
     <section id="camera-box" class="panel" hidden><video id="camera" autoplay playsinline muted></video><div class="actions"><button id="take-photo" class="button primary" disabled>촬영</button><button id="close-camera" class="button">카메라 닫기</button></div></section>
     <section id="editor" class="panel editor" hidden>
       <div class="editor-main"><div><h3>변환 전</h3><div class="picture"><canvas id="stamp-before"></canvas></div><p class="small">원본 위를 드래그해 자를 영역을 선택할 수 있어요.</p></div><div><h3>변환 후</h3><div class="picture checker"><canvas id="stamp-after"></canvas></div></div></div>
@@ -80,11 +91,10 @@
   <section id="page-records" hidden>
     <div class="page-head"><div><p class="eyebrow">활동 기록</p><h1>활동과 관찰</h1><p>세션별 활동 요약과 치료사 관찰을 확인할 수 있어요.</p></div><label>이용인 <select id="record-filter"></select></label></div>
     <p class="notice">자동 기록은 커서 또는 카메라 추정 좌표 기반 활동 데이터입니다. 실제 안구운동 측정값이 아니며, 시선 추적의 유효성이나 의도성을 판정하지 않습니다.</p>
-    <section id="record-sync" class="panel" aria-label="공유 활동 기록" hidden></section>
     <div id="record-summary" class="summary-grid"></div><div id="record-list"></div>
   </section>
 </main>
-<footer class="frame footer"><span>✦ &nbsp; 눈빛공방</span><span>사진 처리는 이 기기에서, 작품 저장은 이 브라우저에서 이루어집니다.</span></footer>
+<footer class="frame footer"><span>✦ &nbsp; 눈빛공방</span><span>기관 계정을 연결하면 작품과 활동 기록을 공유 저장소에 저장해요.</span></footer>
 </div>
 <section id="studio" class="studio" hidden aria-label="이용인용 활동 화면">
   <div id="surface" class="surface" tabindex="-1" aria-label="커서 또는 카메라 시선으로 사용하는 미술 캔버스">

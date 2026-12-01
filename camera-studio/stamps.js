@@ -9,7 +9,7 @@ const stampDefs=[
 ];
 const stampDefaults={sensitivity:32,smooth:0,tint:false,color:"#a85877",scale:100,opacity:100,rotation:0,random:false};
 const emptyCrop=()=>({left:0,top:0,right:0,bottom:0});
-let stampSource,stampBase,stampTint,stampFields,cropFields,stampEdit,stampPrepared=false,stampFrame=0,photoToken=0;
+let stampCameraOriginal,stampSource,stampBase,stampTint,stampFields,cropFields,stampEdit,stampPrepared=false,stampFrame=0,photoToken=0;
 let cameraStream,cameraToken=0,dragStart,stampSaving=false;
 const before=$("stamp-before"),after=$("stamp-after");
 function fitTarget(target,source){
@@ -50,7 +50,8 @@ function refreshStamp(){
 function scheduleStamp(){
   cancelAnimationFrame(stampFrame);stampFrame=requestAnimationFrame(refreshStamp);
 }
-function setEditor(source,existing=null){
+function setEditor(source,existing=null,cameraOriginal=existing?.cameraOriginal){
+  stampCameraOriginal=cameraOriginal;
   stampSource=source;stampPrepared=Boolean(existing);stampEdit=existing;
   $("stamp-name").value=existing?.name||"";$("stamp-owner").value=existing?.owner||$("stamp-filter").value;
   $("save-stamp").textContent=existing?"변경 저장":"도장 등록";
@@ -69,7 +70,7 @@ function setEditor(source,existing=null){
 function discardEditor(){
   photoToken++;
   cancelAnimationFrame(stampFrame);stampFrame=0;
-  stampSource=null;stampBase=null;stampTint=null;stampEdit=null;
+  stampCameraOriginal=null;stampSource=null;stampBase=null;stampTint=null;stampEdit=null;
   dragStart=null;
   for(const c of [before,after]){c.width=1;c.height=1;}
   $("editor").hidden=true;$("photo").value="";
@@ -142,7 +143,7 @@ $("take-photo").onclick=()=>{
   const video=$("camera");
   if(!video.videoWidth)return;
   const source=Photo.downsample(video,video.videoWidth,video.videoHeight);
-  photoToken++;closeCamera();setEditor(source);
+  photoToken++;closeCamera();setEditor(source,null,store.token?source.toDataURL("image/png"):null);
 };
 $("rotate-photo").onclick=()=>{
   if(!stampSource)return;
@@ -164,7 +165,8 @@ $("save-stamp").onclick=async ()=>{
   const stamp={id:stampEdit?.id||LocalData.id(),revision:LocalData.id(),name:$("stamp-name").value.trim()||"나만의 도장",
     owner:$("stamp-owner").value.trim(),base:stampBase.toDataURL("image/png"),png:stampTint.toDataURL("image/png"),
     scale:s.scale,opacity:s.opacity,rotation:s.rotation,random:s.random,tint:s.tint?s.color:"",
-    created:stampEdit?.created||new Date().toISOString()};
+    created:stampEdit?.created||new Date().toISOString(),
+    ...(stampCameraOriginal?{cameraOriginal:stampCameraOriginal}:{})};
   const token=photoToken;
   stampSaving=true;$("save-stamp").disabled=true;
   try{

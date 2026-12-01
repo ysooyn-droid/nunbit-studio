@@ -76,7 +76,7 @@ function box(title,child){
 function clearAndAppend(parent,children,message){
   parent.replaceChildren(...(children.length?children:[node("p",message,"empty")]));
 }
-const store=new LocalData.Store();
+const store=new WorkspaceStorage.Store(new LocalData.Store());
 const studioElements={surface:$("surface"),canvas:$("artwork"),target:$("tracking-target"),dwell:$("dwell-marker"),palette:$("palette")};
 const modal=$("modal");
 let currentPage="home", session, searchToast, startBusy=false;
@@ -149,7 +149,7 @@ function showPage(page,focus=true){
   updateFilters();
   if(page==="stamps")renderStamps();
   if(page==="gallery")renderGallery();
-  if(page==="records"){renderRecords();RecordSync.refresh();}
+  if(page==="records")renderRecords();
   if(focus){$("main").focus({preventScroll:true});window.scrollTo(0,0);}
 }
 function download(blob,name){
@@ -221,7 +221,12 @@ function settingsFields(mode,config,alias){
 async function saveProfile(alias,config){
   if(!alias)throw new Error("이용인 별칭을 입력해 주세요.");
   const prior=store.data.profiles.find(p=>p.alias===alias);
-  await store.put("profiles",{id:prior?.id||LocalData.id(),alias,settings:LocalData.safeSettings(config)});
+  let id=prior?.id;
+  if(!id&&store.token){
+    const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(alias));
+    id="profile-"+Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,"0")).join("");
+  }
+  await store.put("profiles",{id:id||LocalData.id(),alias,settings:LocalData.safeSettings(config)});
   updateFilters();
 }
 function parseParticipants(value){
@@ -231,7 +236,7 @@ function parseParticipants(value){
   }
   return items;
 }
-function startDialog(mode,{alias="",project=null,priorTitle="",selectedStamp=""}={}){
+function startDialog(mode,{alias="",project=null,priorTitle="",selectedStamp="",workId=null}={}){
   const body=node("div",undefined,"form-stack");
   const together=mode.id==="together";
   const [aliasField,aliasInput]=together?
@@ -260,8 +265,9 @@ function startDialog(mode,{alias="",project=null,priorTitle="",selectedStamp=""}
     install();
   });
   install();
-  const [inputModeField,inputMode]=choice("그리기 입력",{pointer:"마우스",camera:"태블릿 전면 카메라"},"pointer");
+  const [inputModeField,inputMode]=choice("그리기 입력",{pointer:"마우스",camera:"태블릿 전면 카메라"},config.inputMode||"pointer");
   inputMode.id="art-input-mode";
+  aliasInput.addEventListener("change",()=>{inputMode.value=findProfile(mainAlias())?.inputMode||"pointer";});
   const screen=node("label","전체화면으로 시작","check"),full=node("input");full.type="checkbox";screen.prepend(full);
   const start=button(project?"이어 그리기 시작":"활동 시작",()=>{
     try{
@@ -271,7 +277,7 @@ function startDialog(mode,{alias="",project=null,priorTitle="",selectedStamp=""}
         feedback("태블릿 전면 카메라를 쓰려면 GitHub Pages의 HTTPS 주소에서 앱을 열어 주세요.");
         return;
       }
-      startStudio(mode,values,participants,project?structuredClone(project):null,priorTitle,inputMode.value);
+      startStudio(mode,values,participants,project?structuredClone(project):null,priorTitle,inputMode.value,workId);
       if(full.checked)toggleFullscreen();
     }catch(error){feedback(errorMessage(error));}
   },"primary");
@@ -293,7 +299,7 @@ function setStudioState(s){
   if(s.running)studioElements.surface.focus({preventScroll:true});
   else if(!s.cameraPreparing)$("resume").focus();
 }
-function startStudio(mode,config,participants,project,priorTitle,inputMode="pointer"){
+function startStudio(mode,config,participants,project,priorTitle,inputMode="pointer",workId=null){
   if(currentPage==="stamps")leaveStampPage();
   closeModal();$("toast").hidden=true;
   $("shell").hidden=true;$("studio").hidden=false;$("stage-note").textContent="";
@@ -307,7 +313,7 @@ function startStudio(mode,config,participants,project,priorTitle,inputMode="poin
     limit:()=>notify("설정한 활동 시간이 지났어요. 작품 저장 또는 활동 종료를 선택할 수 있어요."),
     color:name=>notify(name+" 색을 선택했어요.")
   });
-  session.priorTitle=priorTitle;
+  session.priorTitle=priorTitle;session.originalWorkId=workId;
   if(inputMode==="camera")launchCamera(session);
 }
 async function launchCamera(s){
@@ -400,9 +406,9 @@ function shortcutGuide(){
   showModal("키보드 안내",body,"help");
 }
 function init(){
-  RecordSync.init(store,()=>{
-    updateFilters();
-    if(currentPage==="records"&&!session)renderRecords();
+  WorkspaceStorage.mount(store,()=>{
+    if(currentPage==="stamps")leaveStampPage();
+    showPage(currentPage,false);
   });
   addActivityCards();
   for(const b of document.querySelectorAll("[data-page]"))b.addEventListener("click",()=>showPage(b.dataset.page));
