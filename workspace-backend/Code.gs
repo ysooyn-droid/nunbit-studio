@@ -3,7 +3,7 @@ const COLLECTIONS_ = ["profiles", "stamps", "works", "logs"];
 const ID_PATTERN_ = /^[a-z0-9-]{1,129}$/i;
 const MAX_BATCH_ = 12 * 1024 * 1024;
 
-// The Execution API calls only this public function. Every operation checks staff membership.
+// The Execution API calls only this public function. Every operation runs with the caller’s Workspace permissions.
 function workspaceRequest(operation, args) {
   const email = Session.getActiveUser().getEmail().trim().toLowerCase();
   const props = PropertiesService.getScriptProperties();
@@ -13,17 +13,12 @@ function workspaceRequest(operation, args) {
   const spreadsheetId = props.getProperty("SPREADSHEET_ID");
   if (!folderId || !spreadsheetId) throw new Error("WORKSPACE_SETUP");
   const book = SpreadsheetApp.openById(spreadsheetId);
-  const staff = book.getSheetByName("NunbitStaff");
-  if (!staff || staff.getLastRow() < 2 || !staff.getRange(2, 1, staff.getLastRow() - 1, 1)
-    .getDisplayValues().some(row => row[0].trim().toLowerCase() === email)) throw new Error("ACCESS_DENIED");
-  const sheet = book.getSheetByName("NunbitRecords");
-  if (!sheet || JSON.stringify(sheet.getRange(1, 1, 1, RECORD_COLUMNS_.length).getValues()[0]) !==
-      JSON.stringify(RECORD_COLUMNS_)) throw new Error("WORKSPACE_SETUP");
   const folder = Drive.Files.get(folderId, {supportsAllDrives: true, fields: "driveId,mimeType"});
   const spreadsheet = Drive.Files.get(spreadsheetId, {supportsAllDrives: true, fields: "driveId"});
   if (!folder.driveId || folder.driveId !== spreadsheet.driveId ||
       folder.mimeType !== "application/vnd.google-apps.folder") throw new Error("WORKSPACE_SETUP");
 
+  const sheet = recordsSheet_(book);
   if (operation === "list") return readRows_(sheet).filter(row => row[0]).map(metadata_);
   if (operation === "read") {
     checkKey_(args.key, args.id);
@@ -35,6 +30,26 @@ function workspaceRequest(operation, args) {
     return writeRecords_(sheet, folderId, args);
   }
   throw new Error("INVALID_OPERATION");
+}
+
+function recordsSheet_(book) {
+  let sheet = book.getSheetByName("NunbitRecords");
+  if (!sheet || !sheet.getLastRow()) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(25000);
+    try {
+      sheet = book.getSheetByName("NunbitRecords") || book.insertSheet("NunbitRecords");
+      if (!sheet.getLastRow()) {
+        sheet.getRange(1, 1, 1, RECORD_COLUMNS_.length).setValues([RECORD_COLUMNS_]);
+        SpreadsheetApp.flush();
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  const header = sheet.getRange(1, 1, 1, RECORD_COLUMNS_.length).getValues()[0];
+  if (JSON.stringify(header) !== JSON.stringify(RECORD_COLUMNS_)) throw new Error("WORKSPACE_SETUP");
+  return sheet;
 }
 
 function checkKey_(key, id) {
