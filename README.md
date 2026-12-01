@@ -13,6 +13,10 @@
 
 PC에서 미리 시험하려면 Python이 설치된 경우 압축을 푼 폴더에서 `py -m http.server 8080 --bind 127.0.0.1`을 실행하고 `http://localhost:8080/eye-test.html`을 여세요. 종료는 터미널에서 **Ctrl+C**입니다. 태블릿에서는 GitHub Pages의 HTTPS 주소를 사용하세요. 카메라와 JavaScript 모듈은 브라우저 주소로 열어야 하므로 압축 파일 안의 미리보기나 파일 앱에서 찾은 HTML 더블클릭은 피하세요. [카메라의 보안 컨텍스트와 권한](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
 
+## 카메라 버튼이 반응하지 않을 때
+
+수정 버전은 페이지를 여는 즉시 로컬 파일, HTTPS 미사용, 실행 파일 누락을 화면에 표시합니다. 기존 GitHub Pages 배포를 수정하는 경우 ZIP의 HTML과 eye-test-assets 폴더를 함께 올리고 배포 완료 후 새로고침하세요.
+
 ## 갤럭시탭에서 시험하는 순서
 
 1. 태블릿을 **가로 방향**으로 두고 카메라에 얼굴 전체가 나오도록 위치를 맞춥니다. 보정과 시험 동안 태블릿의 위치, 화면 확대, 스크롤을 유지하세요.
