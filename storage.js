@@ -37,6 +37,13 @@ const LocalData = (() => {
   const validDate=s=>typeof s==="string"&&Number.isFinite(Date.parse(s));
   const validCount=c=>isObject(c)&&[c.marks,c.target,c.dwell,c.point,c.track].every(Number.isFinite)&&
     Array.isArray(c.zones)&&c.zones.length===9&&c.zones.every(Number.isFinite);
+  const validLog=l=>isObject(l)&&validId(l.id)&&validDate(l.date)&&validKeys.has(l.mode)&&[l.elapsed,l.runMs,l.activeMs].every(Number.isFinite)&&validCount(l.count)&&
+      Array.isArray(l.participants)&&l.participants.every(a=>typeof a==="string")&&
+      Array.isArray(l.path)&&l.path.every(p=>Array.isArray(p)&&p.length===4&&p.every(Number.isFinite))&&
+      Array.isArray(l.turns)&&l.turns.every(t=>isObject(t)&&typeof t.alias==="string"&&Number.isFinite(t.order)&&
+        [t.runMs,t.activeMs].every(Number.isFinite)&&validCount(t.count)&&Array.isArray(t.settings)&&
+        t.settings.every(s=>isObject(s)&&Number.isFinite(s.at)&&isObject(s.values)))&&
+      (!l.notes||isObject(l.notes));
   function validate(raw){
     if(!isObject(raw)||raw.format!=="nunbit-studio"||raw.version!==1||!isObject(raw.data))throw new Error("눈빛공방 백업 파일을 선택해 주세요.");
     const data=raw.data;
@@ -47,13 +54,7 @@ const LocalData = (() => {
       Number.isFinite(s.scale)&&s.scale>=25&&s.scale<=250&&Number.isFinite(s.opacity)&&s.opacity>=0&&s.opacity<=100&&
       Number.isFinite(s.rotation)&&s.rotation>=-180&&s.rotation<=180&&typeof s.random==="boolean"))throw new Error("도장 형식이 올바르지 않습니다.");
     if(!data.works.every(w=>typeof w.title==="string"&&validDate(w.date)&&typeof w.owner==="string"&&png(w.preview)&&projectValid(w.project)))throw new Error("작품 형식이 올바르지 않습니다.");
-    if(!data.logs.every(l=>validDate(l.date)&&validKeys.has(l.mode)&&[l.elapsed,l.runMs,l.activeMs].every(Number.isFinite)&&validCount(l.count)&&
-      Array.isArray(l.participants)&&l.participants.every(a=>typeof a==="string")&&
-      Array.isArray(l.path)&&l.path.every(p=>Array.isArray(p)&&p.length===4&&p.every(Number.isFinite))&&
-      Array.isArray(l.turns)&&l.turns.every(t=>isObject(t)&&typeof t.alias==="string"&&Number.isFinite(t.order)&&
-        [t.runMs,t.activeMs].every(Number.isFinite)&&validCount(t.count)&&Array.isArray(t.settings)&&
-        t.settings.every(s=>isObject(s)&&Number.isFinite(s.at)&&isObject(s.values)))&&
-      (!l.notes||isObject(l.notes))))throw new Error("활동 기록 형식이 올바르지 않습니다.");
+    if(!data.logs.every(validLog))throw new Error("활동 기록 형식이 올바르지 않습니다.");
     return {...data,profiles};
   }
   function open(){
@@ -122,5 +123,5 @@ const LocalData = (() => {
       return changes.length;
     }
   }
-  return {Store,id,safeSettings};
+  return {Store,id,safeSettings,validLog};
 })();

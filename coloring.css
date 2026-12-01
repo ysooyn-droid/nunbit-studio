@@ -1,0 +1,311 @@
+.coloring-brand {
+  text-decoration: none;
+}
+
+.coloring-main {
+  padding-block: 32px 48px;
+}
+
+.coloring-heading {
+  margin-bottom: 23px;
+}
+
+.coloring-heading h1 {
+  font-size: clamp(32px, 5vw, 48px);
+  color: var(--accent-dark);
+}
+
+.coloring-heading p {
+  margin-top: 7px;
+}
+
+.coloring-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(245px, 286px);
+  gap: 20px;
+  align-items: start;
+}
+
+.coloring-workspace,
+.coloring-panel {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.coloring-workspace {
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.coloring-empty {
+  display: grid;
+  min-height: 350px;
+  padding: 32px 20px;
+  justify-items: center;
+  align-content: center;
+  gap: 11px;
+  text-align: center;
+  background: radial-gradient(ellipse at top, #f5eff7, var(--white) 72%);
+}
+
+.coloring-empty .button {
+  margin-top: 7px;
+}
+
+.coloring-sample {
+  display: flex;
+  isolation: isolate;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.coloring-sample i {
+  width: 53px;
+  height: 75px;
+  border-radius: 8px 13px 12px 9px;
+  transform: rotate(22deg);
+  background: #ecc0cb;
+  mix-blend-mode: multiply;
+}
+
+.coloring-sample i + i {
+  margin-left: -12px;
+  background: #e9d0a3;
+}
+
+.coloring-sample i:last-child {
+  background: #bcd8c9;
+}
+
+.coloring-sheet-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 15px 18px;
+}
+
+.coloring-sheet-header h2 {
+  max-width: 32ch;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+}
+
+.coloring-desk {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: clamp(10px, 2vw, 20px);
+  background: #ede7ed;
+  border-top: 1px solid var(--line);
+}
+
+.coloring-sheet {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, calc(var(--sheet-ratio, 1) * min(60svh, 760px)));
+  aspect-ratio: var(--sheet-ratio, 1);
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 4px 18px #38223d22;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.coloring-sheet > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The line image stays above the colored paper, just as in the PNG export. */
+.coloring-sheet img {
+  mix-blend-mode: multiply;
+}
+
+.coloring-sidebar {
+  display: grid;
+  gap: 14px;
+}
+
+.coloring-panel {
+  padding: 17px;
+}
+
+.coloring-panel h2 {
+  font-size: 19px;
+}
+
+.coloring-palette {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-block: 15px 19px;
+}
+
+.coloring-swatch {
+  min-width: 0;
+  height: 42px;
+  background: var(--swatch);
+  border: 2px solid #3023342c;
+  border-radius: 10px;
+  color: #302334;
+  font-weight: 800;
+}
+
+.coloring-swatch[aria-pressed="true"] {
+  border-color: var(--accent-dark);
+}
+
+.coloring-swatch[aria-pressed="true"]::after {
+  content: "✓";
+}
+
+.coloring-control {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  margin-bottom: 13px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.coloring-control output {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-dark);
+}
+
+.coloring-control input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.coloring-cursor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.coloring-cursor input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.coloring-library-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.coloring-library-note {
+  margin-top: 5px;
+  font-size: 13px;
+}
+
+.coloring-library {
+  display: grid;
+  gap: 6px;
+  max-height: 270px;
+  overflow: auto;
+  margin: 12px 0;
+  padding: 3px;
+  list-style: none;
+}
+
+.coloring-library:empty {
+  display: none;
+}
+
+.coloring-library button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+}
+
+.coloring-library button:hover,
+.coloring-library [aria-pressed="true"] {
+  background: #f2eaf5;
+  border-color: #d6c8df;
+}
+
+.coloring-library img {
+  flex: 0 0 auto;
+  width: 45px;
+  height: 40px;
+  object-fit: contain;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+.coloring-library span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coloring-status {
+  position: fixed;
+  z-index: 5;
+  bottom: 16px;
+  right: max(12px, calc((100vw - 1184px) / 2));
+  max-width: min(460px, calc(100% - 24px));
+  padding: 9px 13px;
+  border-radius: 9px;
+  background: #eee6f1;
+  color: var(--accent-dark);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+.coloring-status:empty {
+  opacity: 0;
+}
+
+.coloring-status[data-error="true"] {
+  color: #8a3338;
+  background: #faeceb;
+}
+
+@media (max-width: 770px) {
+  .coloring-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .coloring-main {
+    padding-top: 22px;
+  }
+}
+
+@media (max-width: 380px) {
+  .coloring-brand {
+    font-size: 17px;
+  }
+
+  .coloring-brand .brand-mark {
+    display: none;
+  }
+}

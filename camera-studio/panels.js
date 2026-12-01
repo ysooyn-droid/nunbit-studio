@@ -107,13 +107,19 @@ function finishDialog(ending){
           preview:preview.toDataURL("image/png"),project};
         changes.push({key:"works",value:work});
       }
+      let shared=true;
       if(ending){
         const log={id:LocalData.id(),...s.log(),notes:obs.read(),workId:workId||null};
         changes.push({key:"logs",value:log});
       }
       await store.write(changes);
+      if(ending)shared=await RecordSync.shareNew(changes.at(-1).value);
       s.lastWorkId=workId;s.lastTitle=name;s.notes=obs.read();updateFilters();
-      if(ending){leaveStudio();notify(withWork?"작품과 활동 기록을 저장했어요.":"활동 기록을 저장했어요.");}
+      if(ending){
+        leaveStudio();
+        notify(!shared?"기기에 저장했어요. 활동 기록 화면에서 다시 공유할 수 있어요.":
+          withWork?"작품과 활동 기록을 저장했어요.":"활동 기록을 저장했어요.");
+      }
       else{closeModal();notify("작품을 갤러리에 저장했어요.");}
     }catch(error){feedback(errorMessage(error));}
     finally{startBusy=false;save.disabled=false;if(without)without.disabled=false;}
@@ -219,28 +225,28 @@ function populateRecord(el,l,filter){
   if(work){
     const img=node("img");img.src=work.preview;img.alt=work.title;img.className="works-preview";
     const details=node("details");details.append(node("summary","완성 작품 · "+work.title),img);view.append(details);
-  }else if(l.workId)view.append(node("p","연결된 작품이 갤러리에서 삭제되었습니다.","small"));
+  }else if(l.workId)view.append(node("p","연결된 작품을 이 기기에서 찾을 수 없어요.","small"));
   const notes=observationFields(l.notes);
   const notePane=node("details");notePane.append(node("summary","치료사 관찰"),notes.wrap);
   const save=button("관찰 저장",async ()=>{
     save.disabled=true;
-    try{const updated={...l,notes:notes.read()};await store.put("logs",updated);notify("관찰을 저장했어요.");}
+    try{await RecordSync.updateRecord(l,notes.read());notify("관찰을 저장했어요.");}
     catch(error){notify(errorMessage(error));}finally{save.disabled=false;}
   },"primary");
   notePane.append(save);view.append(notePane);
   view.append(actions(
     button("기록 JSON 저장",()=>{
-      const saved=store.data.logs.find(x=>x.id===l.id)||l;
+      const saved=RecordSync.list(store.data.logs).find(x=>x.id===l.id)||l;
       download(new Blob([JSON.stringify(saved,null,2)],{type:"application/json"}),"눈빛공방-활동-"+saved.date.slice(0,10)+".json");
     }),
     button("기록 삭제",()=>confirmAction("활동 기록 삭제","이 활동 기록을 삭제할까요?",async ()=>{
-      await store.remove("logs",l.id);closeModal();updateFilters();renderRecords();notify("활동 기록을 삭제했어요.");
+      await RecordSync.updateRecord(l,null,true);closeModal();updateFilters();renderRecords();notify("활동 기록을 삭제했어요.");
     },"삭제"))));
   el.append(view);
 }
 function renderRecords(){
   const filter=$("record-filter").value;
-  const logs=[...store.data.logs].filter(l=>!filter||l.participants.includes(filter)).sort((a,b)=>b.date.localeCompare(a.date));
+  const logs=RecordSync.list(store.data.logs).filter(l=>!filter||l.participants.includes(filter)).sort((a,b)=>b.date.localeCompare(a.date));
   const segments=logs.flatMap(l=>filter?l.turns.filter(t=>t.alias===filter):[l]);
   const stats=[
     [logs.length+"회","활동 세션"],[shortTime(segments.reduce((n,l)=>n+l.activeMs,0)),"입력 활성 활동"],

@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="description" content="시선 커서로 작품을 만드는 디지털 미술공방">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>눈빛공방 · 나의 시선, 나의 작품</title>
 <link rel="icon" href="./assets/icon.png">
 <link rel="stylesheet" href="./styles.css">
 <script defer src="./art.js"></script>
 <script defer src="./studio.js"></script>
 <script defer src="./storage.js"></script>
+<script defer src="./activity-sync.js"></script>
 <script defer src="./photo.js"></script>
 <script defer src="./app.js"></script>
 <script defer src="./panels.js"></script>
@@ -46,7 +47,10 @@
     <section class="activity-section" id="activities" aria-labelledby="activities-title">
       <div class="section-head">
         <div><h2 id="activities-title">어떤 작품을 만들어 볼까요?</h2><p>활동을 선택하면 시작 전 설정을 확인할 수 있어요.</p></div>
-        <button class="button subtle" id="help-home"><span aria-hidden="true">⌨</span> 키보드 안내</button>
+        <div class="actions">
+          <a class="button" href="./coloring.html">파스텔 채색</a>
+          <button class="button subtle" id="help-home"><span aria-hidden="true">⌨</span> 키보드 안내</button>
+        </div>
       </div>
       <div id="activity-grid" class="activity-grid"></div>
     </section>
@@ -76,6 +80,7 @@
   <section id="page-records" hidden>
     <div class="page-head"><div><p class="eyebrow">활동 기록</p><h1>활동과 관찰</h1><p>세션별 활동 요약과 치료사 관찰을 확인할 수 있어요.</p></div><label>이용인 <select id="record-filter"></select></label></div>
     <p class="notice">자동 기록은 마우스 커서 기반 활동 데이터입니다. 실제 안구운동 측정값이 아니며, 시선 추적의 유효성이나 의도성을 판정하지 않습니다.</p>
+    <section id="record-sync" class="panel" aria-label="공유 활동 기록" hidden></section>
     <div id="record-summary" class="summary-grid"></div><div id="record-list"></div>
   </section>
 </main>

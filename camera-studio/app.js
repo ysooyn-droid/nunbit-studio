@@ -149,7 +149,7 @@ function showPage(page,focus=true){
   updateFilters();
   if(page==="stamps")renderStamps();
   if(page==="gallery")renderGallery();
-  if(page==="records")renderRecords();
+  if(page==="records"){renderRecords();RecordSync.refresh();}
   if(focus){$("main").focus({preventScroll:true});window.scrollTo(0,0);}
 }
 function download(blob,name){
@@ -260,7 +260,7 @@ function startDialog(mode,{alias="",project=null,priorTitle="",selectedStamp=""}
     install();
   });
   install();
-  const [inputModeField,inputMode]=choice("그리기 입력",{pointer:"마우스 · Tobii 커서",camera:"태블릿 전면 카메라"},"pointer");
+  const [inputModeField,inputMode]=choice("그리기 입력",{pointer:"마우스",camera:"태블릿 전면 카메라"},"pointer");
   inputMode.id="art-input-mode";
   const screen=node("label","전체화면으로 시작","check"),full=node("input");full.type="checkbox";screen.prepend(full);
   const start=button(project?"이어 그리기 시작":"활동 시작",()=>{
@@ -400,6 +400,10 @@ function shortcutGuide(){
   showModal("키보드 안내",body,"help");
 }
 function init(){
+  RecordSync.init(store,()=>{
+    updateFilters();
+    if(currentPage==="records"&&!session)renderRecords();
+  });
   addActivityCards();
   for(const b of document.querySelectorAll("[data-page]"))b.addEventListener("click",()=>showPage(b.dataset.page));
   $("settings-home").onclick=()=>settingsDialog(false);

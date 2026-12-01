@@ -149,7 +149,7 @@ function showPage(page,focus=true){
   updateFilters();
   if(page==="stamps")renderStamps();
   if(page==="gallery")renderGallery();
-  if(page==="records")renderRecords();
+  if(page==="records"){renderRecords();RecordSync.refresh();}
   if(focus){$("main").focus({preventScroll:true});window.scrollTo(0,0);}
 }
 function download(blob,name){
@@ -352,6 +352,10 @@ function shortcutGuide(){
   showModal("키보드 안내",body,"help");
 }
 function init(){
+  RecordSync.init(store,()=>{
+    updateFilters();
+    if(currentPage==="records"&&!session)renderRecords();
+  });
   addActivityCards();
   for(const b of document.querySelectorAll("[data-page]"))b.addEventListener("click",()=>showPage(b.dataset.page));
   $("settings-home").onclick=()=>settingsDialog(false);
